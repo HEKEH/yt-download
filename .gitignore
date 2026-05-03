@@ -1,0 +1,17 @@
+**/*.srt
+**/*.webm
+**/*.mp4
+**/*.mkv
+**/*.avi
+**/*.mov
+**/*.flv
+**/*.wmv
+**/*.m4v
+**/*.m4a
+**/*.m4b
+**/*.m4p
+**/*.m4v
+**/*.m4a
+.claude
+.tmp-test-cookies.txt
+**/*.part
