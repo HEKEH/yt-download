@@ -233,12 +233,12 @@ function overlapMs(a0, a1, b0, b1) {
 }
 
 /**
- * 以英语时间轴为主；每条英文字幕下接时间重叠最大的中文。
+ * 以英语时间轴为主；每条英文字幕匹配时间重叠最大的中文。返回按时间排序的结构化条目。
  */
-function mergeBilingualSrt(enCues, zhCues) {
+function mergeBilingualToCues(enCues, zhCues) {
   const usedZh = new Set();
-  const out = [];
-  let seq = 1;
+  const merged = [];
+  let ord = 0;
   for (const en of enCues) {
     let best = -1;
     let bestJ = -1;
@@ -256,12 +256,41 @@ function mergeBilingualSrt(enCues, zhCues) {
       zhText = zhCues[bestJ].text;
       usedZh.add(bestJ);
     }
-    const start = msToSrtTime(en.start);
-    const end = msToSrtTime(en.end);
-    const body = zhText ? `${en.text}\n${zhText}` : en.text;
-    out.push(`${seq++}\n${start} --> ${end}\n${body}\n`);
+    merged.push({ start: en.start, end: en.end, en: en.text, zh: zhText, ord: ord++ });
+  }
+  merged.sort((a, b) => a.start - b.start || a.ord - b.ord);
+  return merged;
+}
+
+/**
+ * 在合并后的中英轨上按「下一条英语条目的开始时间」切开，消除时间重叠；
+ * 每条显示：当前条与下一条的英文，再接当前条与下一条的中文（最后一条仅当前条的中英两行）。
+ */
+function nonOverlapBilingualSrt(merged) {
+  if (merged.length === 0) return "";
+  const out = [];
+  let seq = 1;
+  for (let i = 0; i < merged.length; i++) {
+    const cur = merged[i];
+    const next = merged[i + 1];
+    const tStart = cur.start;
+    const tEnd = next ? next.start : cur.end;
+    if (tEnd <= tStart) continue;
+
+    let body;
+    if (next) {
+      body = [cur.en || "", cur.zh || "", next.en || "", next.zh || ""].join("\n");
+    } else {
+      body = cur.zh ? `${cur.en}\n${cur.zh}` : cur.en;
+    }
+
+    out.push(`${seq++}\n${msToSrtTime(tStart)} --> ${msToSrtTime(tEnd)}\n${body}\n`);
   }
   return out.join("\n").trimEnd() + "\n";
+}
+
+function mergeBilingualSrt(enCues, zhCues) {
+  return nonOverlapBilingualSrt(mergeBilingualToCues(enCues, zhCues));
 }
 
 /** 视为「主视频」的常见扩展名（含 .part 等未合并片段）。 */
